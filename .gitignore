@@ -9,3 +9,5 @@ Thumbs.db
 .verification/
 # 原版本保留在本地，页面使用 template-binding.js。
 public/app.js
+# 本地业务模板和数据，不随公开示例分发。
+docs/files/

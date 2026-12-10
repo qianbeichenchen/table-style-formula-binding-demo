@@ -55,7 +55,8 @@ body {
   text-decoration: underline;
 }
 
-.toolbar button {
+.toolbar button,
+.toolbar select {
   min-height: 32px;
   padding: 5px 12px;
   border: 1px solid #c7d0d9;
@@ -64,6 +65,10 @@ body {
   color: #20252b;
   font: inherit;
   cursor: pointer;
+}
+
+.toolbar__actions label {
+  align-self: center;
 }
 
 .toolbar button:hover {

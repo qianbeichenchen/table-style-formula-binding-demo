@@ -18,9 +18,10 @@
     "@grapecity-software/spread-sheets-languagepackages": "19.2.1",
     "@grapecity-software/spread-sheets-pdf": "19.2.1",
     "@grapecity-software/spread-sheets-print": "19.2.1",
+    "@grapecity-software/spread-sheets-resources-zh": "19.2.1",
     "@grapecity-software/spread-sheets-shapes": "19.2.1",
     "@grapecity-software/spread-sheets-slicers": "19.2.1",
     "@grapecity-software/spread-sheets-tablesheet": "19.2.1",
-    "@grapecity-software/spread-sheets-resources-zh": "19.2.1"
+    "fflate": "0.8.4"
   }
 }
