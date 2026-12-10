@@ -1,0 +1,11 @@
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.pem
+*.key
+.verification/
+# 原版本保留在本地，页面使用 template-binding.js。
+public/app.js

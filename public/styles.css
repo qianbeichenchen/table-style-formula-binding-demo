@@ -1,0 +1,77 @@
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #20252b;
+  font: 14px "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding: 10px 16px;
+  border-bottom: 1px solid #d8dee5;
+  background: #f7f9fb;
+}
+
+.toolbar__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.toolbar__intro strong {
+  font-size: 15px;
+}
+
+.toolbar__intro span {
+  color: #526170;
+  font-size: 12px;
+}
+
+.toolbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.toolbar button {
+  min-height: 32px;
+  padding: 5px 12px;
+  border: 1px solid #c7d0d9;
+  border-radius: 4px;
+  background: white;
+  color: #20252b;
+  font: inherit;
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  background: #edf4fa;
+}
+
+.toolbar .button--primary {
+  border-color: #1769aa;
+  background: #1769aa;
+  color: white;
+}
+
+.toolbar .button--primary:hover {
+  background: #12568c;
+}
+
+#designer {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
