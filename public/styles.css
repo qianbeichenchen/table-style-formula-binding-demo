@@ -45,6 +45,16 @@ body {
   gap: 8px;
 }
 
+.toolbar__download {
+  align-self: center;
+  color: #1769aa;
+  text-decoration: none;
+}
+
+.toolbar__download:hover {
+  text-decoration: underline;
+}
+
 .toolbar button {
   min-height: 32px;
   padding: 5px 12px;

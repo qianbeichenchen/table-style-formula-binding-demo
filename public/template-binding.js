@@ -4,172 +4,183 @@
   const Sheets = GC.Spread.Sheets;
   const designer = new Sheets.Designer.Designer(document.getElementById('designer'));
   const spread = designer.getWorkbook();
+  const TEMPLATE_TABLE_NAME = 'products';
   let template = null;
-  let sourceVersion = 0;
 
-  // 起点是普通单元格，不预建 Table；实际导入时使用文件中的标题和模板行。
-  const sheet = spread.getActiveSheet();
-  sheet.setValue(0, 0, '订单明细');
-  sheet.getCell(0, 0).font('bold 16pt Microsoft YaHei');
-  sheet.setValue(0, 4, '税率');
-  sheet.setValue(0, 5, 0.13);
-  sheet.getCell(0, 5).formatter('0%');
-  ['商品', '数量', '单价', '含税金额'].forEach((name, col) => sheet.setValue(3, col, name));
-  sheet.setArray(4, 0, [['铅笔', 3, 2.5]]);
-  sheet.setFormula(4, 3, '=B5*C5*(1+$F$1)');
-  sheet.getRange(3, 0, 1, 4).backColor('#294b70').foreColor('white').font('bold 11pt Microsoft YaHei');
-  sheet.getRange(4, 0, 1, 4).vAlign(Sheets.VerticalAlign.center);
-  sheet.getCell(4, 0).backColor('#eaf3ff').font('bold 12pt Microsoft YaHei');
-  sheet.getRange(4, 1, 1, 3).formatter('0.00');
-  sheet.getCell(4, 3).backColor('#e8f5e9').foreColor('#176b36');
-  sheet.setRowHeight(3, 30);
-  sheet.setRowHeight(4, 32);
-  [160, 100, 120, 160, 80, 90].forEach((width, col) => sheet.setColumnWidth(col, width));
-  sheet.setSelection(3, 0, 2, 4);
+  const productRecords = [{ products: [
+    { product: '铅笔', quantity: 3, price: 2.5 },
+    { product: '笔记本', quantity: 4, price: 8.8 },
+    { product: '橡皮', quantity: 6, price: 1.2 },
+    { product: '马克笔', quantity: 2, price: 12.5 },
+    { product: '文件夹', quantity: 5, price: 6.4 },
+    { product: '便签纸', quantity: 8, price: 3.1 },
+    { product: '尺子', quantity: 3, price: 4.6 },
+    { product: '签字笔', quantity: 10, price: 2.2 }
+  ] }];
 
-  const schema = {
-    $schema: 'http://json-schema.org/draft-04/schema#',
-    type: 'object',
-    properties: {
-      records: {
-        dataFieldType: 'table', type: 'array',
-        items: { type: 'object', properties: {
-          product: { type: 'string' }, quantity: { type: 'number' },
-          price: { type: 'number' }, amount: { type: 'number' }
-        } }
-      }
+  function ensureProductsDataTable() {
+    const dataManager = spread.dataManager();
+    if (!dataManager.tables[TEMPLATE_TABLE_NAME]) {
+      dataManager.addTable(TEMPLATE_TABLE_NAME, { data: productRecords });
     }
-  };
-  designer.setData('treeNodeFromJson', JSON.stringify(schema));
-  designer.setData('autoGenerateLabel', false);
-  Sheets.Designer.getCommand(Sheets.Designer.CommandNames.DesignMode).execute(designer);
+    console.log('DataManager 数据表已就绪：', TEMPLATE_TABLE_NAME, dataManager.tables[TEMPLATE_TABLE_NAME]);
+  }
 
   function captureTemplate() {
     const sheet = spread.getActiveSheet();
     if (sheet.isEditing() && !sheet.endEdit()) throw new Error('请先完成单元格编辑。');
     const selections = sheet.getSelections();
-    const range = selections[0];
-    if (selections.length !== 1 || range.row < 0 || range.col < 0 || range.rowCount !== 2 || range.colCount < 1) {
-      throw new Error('请选择连续两行：第一行为标题，第二行为样式 / 公式模板；包含所有数据列及公式列。');
+    const selected = selections[0];
+    if (selections.length !== 1 || !selected || selected.row < 0 || selected.rowCount !== 2) {
+      throw new Error('请选择连续两行：标题行和相邻的样式 / 公式模板行；范围须包含所有数据列和公式列。');
     }
+
+    // 点击行头选择两整行时 col 为 -1；先确定标题的实际列边界。
+    // 不修改 getSelections() 返回的对象，采集成功后再收窄 UI 选区供拖拽使用。
+    const wholeRows = selected.col === -1;
+    let firstCol = wholeRows ? 0 : selected.col;
+    let lastCol = wholeRows ? sheet.getColumnCount() - 1 : selected.col + selected.colCount - 1;
+    if (wholeRows) {
+      const hasTitle = col => String(sheet.getValue(selected.row, col) ?? '').trim() !== '';
+      while (firstCol <= lastCol && !hasTitle(firstCol)) firstCol++;
+      while (lastCol >= firstCol && !hasTitle(lastCol)) lastCol--;
+    }
+    if (firstCol < 0 || lastCol < firstCol) throw new Error('选中的标题行没有有效标题，请检查模板范围。');
+    const range = new Sheets.Range(selected.row, firstCol, 2, lastCol - firstCol + 1);
+
     const columns = [];
     for (let index = 0; index < range.colCount; index++) {
       const col = range.col + index;
       for (let row = range.row; row <= range.row + 1; row++) {
-        if (sheet.tables.find(row, col)) throw new Error('请在拖拽建表前采集普通单元格模板。');
-        if (sheet.getSpan(row, col)) throw new Error('模板两行内不支持合并单元格。');
+        if (sheet.tables.find(row, col)) throw new Error('请在 UI 拖拽创建工作表 Table 前采集模板。');
+        if (sheet.getSpan(row, col)) throw new Error('模板两行内暂不支持合并单元格。');
       }
       const name = String(sheet.getValue(range.row, col) ?? '').trim();
       if (!name || columns.some(column => column.name.toLowerCase() === name.toLowerCase())) {
-        throw new Error('Table 标题必须非空且不重复，请先调整标题。');
+        throw new Error('标题必须非空且不重复，请检查采集范围。');
       }
       columns.push({
         name,
         header: sheet.getActualStyle(range.row, col, Sheets.SheetArea.viewport, true).clone(),
         data: sheet.getActualStyle(range.row + 1, col, Sheets.SheetArea.viewport, true).clone(),
-        formula: sheet.getFormula(range.row + 1, col) || null
+        formula: sheet.getFormula(range.row + 1, col) || null,
+        width: sheet.getColumnWidth(col)
       });
     }
+
     template = {
-      sheet, row: range.row, col: range.col, columns,
+      sheet,
+      row: range.row,
+      col: range.col,
+      columns,
       headerHeight: sheet.getRowHeight(range.row),
       dataHeight: sheet.getRowHeight(range.row + 1)
     };
-    console.log('已采集普通模板，请将右侧 records 表节点拖到标题左上角：', {
+    if (wholeRows) sheet.setSelection(range.row, range.col, range.rowCount, range.colCount);
+    console.log('已缓存导入文件中的标题、样式和公式：', {
       sheet: sheet.name(), headerRow: range.row + 1, columns: columns.map(column => column.name)
     });
     return template;
   }
 
-  function findTemplateTable() {
-    if (!template) throw new Error('请先采集标题和模板行，再拖拽字段列表创建 Table。');
+  function findBoundTable() {
+    if (!template) throw new Error('请先导入 SJS，选择标题行和模板行并采集。');
     const { sheet, row, col, columns } = template;
-    if (spread.getActiveSheet() !== sheet) throw new Error('请切回采集模板所在工作表；导入新文件后需重新采集。');
+    if (spread.getActiveSheet() !== sheet) throw new Error('请切回刚才采集模板的工作表。');
+
     const table = sheet.tables.find(row, col);
     const range = table && table.range();
-    if (!table || !table.showHeader() || range.row !== row || range.col !== col || range.colCount !== columns.length) {
-      throw new Error('请关闭字段列表的“自动生成标签”，将表节点拖到采集区域的标题左上角，且 Table 列数须与模板一致。');
+    if (!table || !range || !table.showHeader() || range.row !== row || range.col !== col || range.colCount !== columns.length) {
+      throw new Error('请先在数据选项卡绑定当前工作表到 DataManager 记录，再选中标题和模板两行，将数组字段节点拖到该范围。Table 的位置及列数需与采集区域一致。');
+    }
+
+    // Designer 将 Table 绑定到当前 DataManager 记录中的数组字段。
+    // 此时 Table 的源是子数组，不能与外层 GC.Data.Table 直接比较。
+    const source = sheet.getDataSource();
+    const path = table.bindingPath();
+    if (!path || !source || typeof source.getValue !== 'function' || !Array.isArray(source.getValue(path))) {
+      throw new Error('当前 Table 尚未绑定到工作表数据源中的数组字段。请拖拽字段列表中带表格图标的数组节点。');
     }
     return table;
-  }
-
-  function applyRowHeights(table) {
-    const range = table.dataRange();
-    template.sheet.setRowHeight(template.row, template.headerHeight);
-    for (let row = range.row; row < range.row + range.rowCount; row++) {
-      template.sheet.setRowHeight(row, template.dataHeight);
-    }
   }
 
   function applyTemplate() {
-    const table = findTemplateTable();
+    const table = findBoundTable();
     const { sheet, row, col, columns } = template;
+    const dataRange = table.dataRange();
+
     sheet.suspendPaint();
     try {
       table.autoGenerateColumns(false);
-      table.expandBoundRows(true);
+      table.style(null); // Designer 中的 None：清除 Table 主题，保留模板自身样式。
       table.bandRows(false);
-      // 先恢复标题，再设置公式；保留 Designer 创建的数据字段映射。
-      columns.forEach((column, index) => table.setColumnName(index, column.name));
+
       columns.forEach((column, index) => {
-        table.columnLayoutStyle(index, { header: column.header.clone(), data: column.data.clone() });
+        table.setColumnName(index, column.name);
+        table.columnLayoutStyle(index, {
+          header: column.header.clone(),
+          data: column.data.clone()
+        });
+        sheet.setColumnWidth(col + index, column.width);
+
         if (column.formula) {
-          table.setColumnDataField(index, null);
           const expression = Sheets.CalcEngine.formulaToExpression(sheet, column.formula, row + 1, col + index);
-          const formula = Sheets.CalcEngine.expressionToFormula(sheet, expression, table.dataRange().row, col + index);
+          const formula = Sheets.CalcEngine.expressionToFormula(sheet, expression, dataRange.row, col + index);
           table.setColumnDataFormula(index, formula);
         }
       });
-      applyRowHeights(table);
+
+      sheet.setRowHeight(row, template.headerHeight);
+      for (let dataRow = dataRange.row; dataRow < dataRange.row + dataRange.rowCount; dataRow++) {
+        sheet.setRowHeight(dataRow, template.dataHeight);
+      }
     } finally {
       sheet.resumePaint();
     }
-    console.log('已应用模板：', { table: table.name(), bindingPath: table.bindingPath(), formulaColumns: columns.filter(column => column.formula).length });
+
+    console.log('已应用模板到 Designer 创建并绑定的工作表 Table：', JSON.stringify({
+      name: table.name(),
+      bindingPath: table.bindingPath(),
+      theme: table.style() == null ? 'None' : table.getStyleName(),
+      rows: dataRange.rowCount,
+      formulaColumns: columns.flatMap((column, index) => column.formula ? [{
+        name: column.name,
+        first: sheet.getFormula(dataRange.row, col + index),
+        last: sheet.getFormula(dataRange.row + dataRange.rowCount - 1, col + index)
+      }] : [])
+    }));
     return table;
   }
 
-  // 业务接入入口：传入 CellBindingSource（或符合工作表绑定结构的数据源）。
-  // 样式和公式使用采集缓存，避免从已被绑定覆盖的数据行重新读取。
-  function bindDataSource(source) {
-    const table = applyTemplate();
-    template.sheet.setDataSource(source);
-    // 空数据区重新长出数据行后，重新以缓存模板建立列公式的基准。
-    applyTemplate();
-    console.log('setDataSource 完成：', { rows: table.dataRange().rowCount });
-    return table;
-  }
+  document.getElementById('captureTemplate').addEventListener('click', () => {
+    try { captureTemplate(); } catch (error) { console.error('采集模板失败：', error); }
+  });
+  document.getElementById('applyTemplate').addEventListener('click', () => {
+    try { applyTemplate(); } catch (error) { console.error('应用模板失败：', error); }
+  });
 
-  function makeRecords(version) {
-    const items = version === 0
-      ? [['铅笔', 3, 2.5], ['笔记本', 4, 8.8], ['橡皮', 6, 1.2], ['马克笔', 2, 12.5], ['文件夹', 5, 6.4], ['便签纸', 8, 3.1], ['尺子', 3, 4.6], ['签字笔', 10, 2.2]]
-      : [['订书机', 2, 18.9], ['胶水', 7, 3.5], ['剪刀', 3, 9.8], ['文件袋', 6, 4.2], ['绘图本', 2, 15.6]];
-    return items.map(([product, quantity, price]) => ({ product, quantity, price }));
-  }
-
-  document.getElementById('captureTemplate').onclick = () => {
-    try { captureTemplate(); } catch (error) { console.error(error); }
-  };
-  document.getElementById('applyTemplate').onclick = () => {
-    try { applyTemplate(); } catch (error) { console.error(error); }
-  };
-  document.getElementById('bindData').onclick = () => {
-    try {
-      const table = findTemplateTable();
-      const fields = template.columns.map((column, index) => column.formula ? null : table.getColumnDataField(index));
-      if (table.bindingPath() !== 'records' || fields.some(field => field && !['product', 'quantity', 'price'].includes(field))) {
-        throw new Error('示例按钮仅适用于 records / product、quantity、price；实际文件请调用 bindDataSource(业务数据源)。');
-      }
-      bindDataSource(new Sheets.Bindings.CellBindingSource({ records: makeRecords(sourceVersion) }));
-      sourceVersion = 1 - sourceVersion;
-      document.getElementById('bindData').textContent = `3. 绑定 ${sourceVersion === 0 ? 8 : 5} 条示例数据`;
-    } catch (error) { console.error(error); }
-  };
+  // 字段面板使用 HTML 原生拖放，不触发单元格区域的 DragDropBlockCompleted。
+  // 在捕获阶段只登记 drop，不取消/替代 Designer 自身的绑定处理。
+  document.addEventListener('drop', event => {
+    if (!template || !document.getElementById('designer').contains(event.target)) return;
+    const captured = template;
+    // Designer 的异步 preSetting 完成后才创建并绑定 Table；下一任务再读取结果。
+    setTimeout(() => {
+      if (template !== captured || spread.getActiveSheet() !== captured.sheet) return;
+      if (!captured.sheet.tables.find(captured.row, captured.col)) return;
+      try { applyTemplate(); } catch (error) { console.error('拖拽后自动应用模板失败：', error); }
+    }, 0);
+  }, true);
 
   designer.bind(Sheets.Designer.Events.FileLoaded, () => {
     template = null;
-    console.log('已导入文件，请重新选择标题和相邻模板行并采集。');
+    ensureProductsDataTable();
+    console.log('SJS 已导入。请选中标题行和相邻模板行并采集，再绑定工作表到 products。');
   });
+
+  ensureProductsDataTable();
   window.designer = designer;
   window.spread = spread;
-  window.templateBindingDemo = { captureTemplate, applyTemplate, bindDataSource };
+  window.templateBindingDemo = { captureTemplate, applyTemplate };
+  console.log('请先通过 Designer 文件菜单导入 SJS 文件。DataManager 的 products 表已预置。');
 })();

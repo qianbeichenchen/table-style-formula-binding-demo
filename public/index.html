@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Designer Table 绑定样式与公式继承</title>
+    <title>DataManager Table 样式与公式继承</title>
     <link rel="stylesheet" href="/node_modules/@grapecity-software/spread-sheets/styles/gc.spread.sheets.excel2013white.css" />
     <link rel="stylesheet" href="/node_modules/@grapecity-software/spread-sheets-designer/styles/gc.spread.sheets.designer.light.min.css" />
     <link rel="stylesheet" href="./styles.css" />
@@ -11,12 +11,12 @@
   <body>
     <header class="toolbar">
       <div class="toolbar__intro">
-        <strong>普通模板 → 拖拽建表 → 样式与公式扩展</strong>
+        <strong>DataManager Table 样式与公式继承</strong>
       </div>
       <div class="toolbar__actions">
-        <button id="captureTemplate">1. 采集选中两行</button>
-        <button id="applyTemplate">2. 应用到拖拽创建的 Table</button>
-        <button id="bindData" class="button--primary">3. 绑定 8 条示例数据</button>
+        <a class="toolbar__download" href="./data/demo.sjs" download>下载 SJS 示例</a>
+        <button id="captureTemplate">采集标题和模板行</button>
+        <button id="applyTemplate" class="button--primary">应用模板到已绑定 Table</button>
       </div>
     </header>
     <main id="designer" aria-label="SpreadJS Designer"></main>
