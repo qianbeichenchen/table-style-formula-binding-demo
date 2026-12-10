@@ -215,10 +215,6 @@
       console.timeEnd('性能');
 
     }
-
-
-   
-
     return table;
   }
 
@@ -234,6 +230,7 @@
 
   document.getElementById('calculateFormulas').addEventListener('click', () => {
     console.time('公式计算');
+    spread.resumeCalcService(false);
     spread.calculate();
     console.timeEnd('公式计算');
   });

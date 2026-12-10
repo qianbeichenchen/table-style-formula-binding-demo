@@ -76,7 +76,7 @@ npm start
 
 - `public/data/demo.sjs`：无工作表 Table 的可导入模板
 - `public/index.html`：Designer UI、SJS 下载链接和模板操作按钮
-- `public/template-binding.js`：预置 DataManager 表、采集模板、监听拖拽并应用样式与公式
+- `public/app.js`：预置 DataManager 表、采集模板、监听拖拽并应用样式与公式
 - `public/styles.css`：页面布局
 - `server.js`：本地静态资源服务
 
